@@ -10,6 +10,7 @@ export 'src/exception.dart' show PrawnwireException;
 export 'src/inputs.dart';
 export 'src/json.dart' show Json;
 export 'src/models.dart';
+export 'src/newsletters.dart';
 export 'src/opt.dart' show Opt;
 export 'src/resources.dart';
 export 'src/results.dart';

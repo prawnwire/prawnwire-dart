@@ -213,6 +213,95 @@ class EmailMessage {
       };
 }
 
+/// A message sent with a template: the fields of [EmailMessage] without a subject or a body, plus the
+/// template and the values it writes.
+class TemplateMessage {
+  /// Creates a message. Give [templateId] or [templateAlias].
+  const TemplateMessage({
+    required this.from,
+    required this.to,
+    required this.templateModel,
+    this.templateId,
+    this.templateAlias,
+    this.cc,
+    this.bcc,
+    this.replyTo,
+    this.headers,
+    this.tag,
+    this.metadata,
+    this.attachments,
+    this.messageStream,
+    this.inlineCss,
+    this.addToContacts,
+  });
+
+  /// The sender, on one of your verified domains.
+  final String from;
+
+  /// The recipients.
+  final List<String> to;
+
+  /// The values the template writes. Its keys are yours and are never renamed.
+  final Map<String, Object?> templateModel;
+
+  /// The template's number.
+  final int? templateId;
+
+  /// The template's alias.
+  final String? templateAlias;
+
+  /// Carbon copy recipients.
+  final List<String>? cc;
+
+  /// Blind carbon copy recipients.
+  final List<String>? bcc;
+
+  /// Addresses replies go to.
+  final List<String>? replyTo;
+
+  /// Custom headers, kept in order.
+  final List<EmailHeader>? headers;
+
+  /// A tag to group messages by in activity.
+  final String? tag;
+
+  /// Key value pairs stored with the message. The keys are your own and are never renamed.
+  final Map<String, String>? metadata;
+
+  /// Files to attach.
+  final List<Attachment>? attachments;
+
+  /// The stream to send on: templates send on `outbound`.
+  final String? messageStream;
+
+  /// Accepted and ignored by the API.
+  final bool? inlineCss;
+
+  /// Adds the recipient to your contacts.
+  final bool? addToContacts;
+
+  /// The wire form the API takes. What was not set is left out.
+  Json toJson() => {
+        'From': from,
+        'To': to.join(', '),
+        if (cc != null) 'Cc': cc!.join(', '),
+        if (bcc != null) 'Bcc': bcc!.join(', '),
+        if (replyTo != null) 'ReplyTo': replyTo!.join(', '),
+        if (templateId != null) 'TemplateId': templateId,
+        if (templateAlias != null) 'TemplateAlias': templateAlias,
+        'TemplateModel': templateModel,
+        if (tag != null) 'Tag': tag,
+        if (metadata != null) 'Metadata': metadata,
+        if (messageStream != null) 'MessageStream': messageStream,
+        if (inlineCss != null) 'InlineCss': inlineCss,
+        if (addToContacts != null) 'AddToContacts': addToContacts,
+        if (headers != null)
+          'Headers': [for (final header in headers!) header.toJson()],
+        if (attachments != null)
+          'Attachments': [for (final file in attachments!) file.toJson()],
+      };
+}
+
 /// A recipient of a message sent from an agent mailbox.
 class AgentRecipient {
   /// A recipient sent as a plain address string.

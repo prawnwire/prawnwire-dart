@@ -1065,7 +1065,9 @@ class Contact {
   const Contact({
     required this.id,
     required this.email,
+    this.userId,
     required this.name,
+    this.language,
     required this.status,
     required this.tags,
     required this.fields,
@@ -1079,7 +1081,9 @@ class Contact {
   factory Contact.fromJson(Json j) => Contact(
         id: j['id'] as String,
         email: j['email'] as String,
+        userId: j['user_id'] as String?,
         name: j['name'] == null ? null : j['name'] as String,
+        language: j['language'] as String?,
         status: j['status'] as String,
         tags: readList(j['tags'], (e) => e as String),
         fields: readStringMap(j['fields']),
@@ -1097,8 +1101,14 @@ class Contact {
   /// The email address.
   final String email;
 
+  /// Your own id for the contact, or null.
+  final String? userId;
+
   /// The name, or null.
   final String? name;
+
+  /// The language tag, such as `en` or `pt-BR`, when the API sent one.
+  final String? language;
 
   /// The status, for example `subscribed`.
   final String status;
@@ -1125,7 +1135,9 @@ class Contact {
   Json toJson() => {
         'id': id,
         'email': email,
+        'userId': userId,
         'name': name,
+        if (language != null) 'language': language,
         'status': status,
         'tags': tags,
         'fields': fields,

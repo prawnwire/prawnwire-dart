@@ -73,6 +73,36 @@ for (var i = 0; i < results.length; i++) {
 }
 ```
 
+## Send with a template
+
+Write a template once, then send it with the values for each message.
+
+```dart
+await client.templates.create(
+  name: 'Receipt',
+  alias: 'receipt',
+  subject: 'Receipt {{receipt_id}}',
+  htmlBody: '<p>Hi {{name}}, thanks for your order.</p>',
+);
+
+final sent = await client.emails.sendWithTemplate(
+  const TemplateMessage(
+    from: 'Northwind <billing@example.com>',
+    to: ['ada@example.com'],
+    templateAlias: 'receipt', // or templateId: 7
+    templateModel: {'name': 'Ada', 'receipt_id': 'R-7'},
+  ),
+);
+print(sent.messageId);
+```
+
+A `TemplateMessage` takes the fields of `EmailMessage` except `subject`, `html` and `text`, plus `templateId` or `templateAlias` and
+`templateModel`. The keys of `templateModel` are yours and are never renamed. A value the template writes outside any section is
+required: leave it out and the call throws a `PrawnwireException` with code `1120`. `sendBatchWithTemplates(messages)` sends up to 500
+and returns one result per message, like `sendBatch`.
+
+`client.templates` has `list`, `get`, `edit`, `delete`, `stats` and `validate`. They need the `templates` scope.
+
 ## Other methods
 
 | Call | Does |
@@ -96,6 +126,37 @@ Timestamps are kept as the ISO 8601 text the API sent. `fromDate`, `toDate` and 
 it, `Opt(null)` to clear it. A value in `fields` may be `null`, which clears that field. In the answer to
 `agentMailboxes.create`, `mailboxKey` is `null` when the API said nothing about a key, and an `Opt` when it
 did: `Opt(key)`, or `Opt(null)` when the key could not be made.
+
+## Events, audiences and campaigns
+
+The rest of the Newsletters API has one resource each on the client. Calls take named arguments and return a `Map<String, Object?>` (or a
+`List<Object?>`) with camelCase keys; documents you write (`blocks`, `steps`, `criteria`, `fields`, `properties`) keep their own names. A call
+returns the object the API sent, without its `data` wrapper. Leave an argument out to keep a value; where an argument can be `null` it is an
+`Opt`, like the contact `name`.
+
+| Resource | Methods |
+|---|---|
+| `events` | `send`, `batch`, `names`, `declare` |
+| `contacts` | `batch`, `delete`, `suppression`, `suppressionRemove`; a contact is also found by `userId` |
+| `lists`, `fields` | `get`, `create`, `update`, `delete`, `setFooter`; `fields.create`, `fields.delete` |
+| `segments`, `forms`, `goals` | `list`, `create`, `update`, `delete`; `segments.count` |
+| `folders` | `list`, `create`, `rename`, `delete`, `move` |
+| `campaigns` | `list`, `create`, `get`, `update`, `duplicate`, `submit`, `schedule`, `pause`, `resume`, `cancel`, `report`, `attachGoal` |
+| `flows` | `list`, `create`, `get`, `update`, `duplicate`, `turnOn`, `turnOff`, `pause`, `resume`, `stop`, `backfill`, `report` |
+| `newsletters` | `render`, `check`, `test` |
+| `themes`, `footers`, `components`, `assets` | `list`, `create`, `update`, `delete`, plus `setDefault`, `get` and `upload` where they apply |
+| `sendingAddresses` | `list` |
+| `suppressions` | `settings`, `updateSettings` |
+
+```dart
+await client.events.send(
+  name: 'plan_upgraded',
+  userId: 'usr_42',
+  properties: {'plan': 'pro'},
+  idempotencyKey: 'evt-1',
+);
+final campaign = await client.campaigns.get(campaignId);
+```
 
 ## Agent mailboxes
 

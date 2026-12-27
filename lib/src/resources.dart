@@ -1,3 +1,4 @@
+import 'convert.dart';
 import 'inputs.dart';
 import 'json.dart';
 import 'models.dart';
@@ -66,6 +67,31 @@ class EmailsResource {
           messageStream: messageStream,
         ).toJson(),
         parse: (json) => SendResult.fromJson(json as Json),
+      );
+
+  /// Sends one message with a template. Give [TemplateMessage.templateId] or
+  /// [TemplateMessage.templateAlias] and the values it writes in [TemplateMessage.templateModel].
+  ///
+  /// A value the template writes outside any section is required: a model without it is refused with
+  /// code `1120`. Needs the `email:send` scope.
+  Future<SendResult> sendWithTemplate(TemplateMessage message) => _t.send(
+        'POST',
+        '/email/withTemplate',
+        body: message.toJson(),
+        parse: (json) => SendResult.fromJson(json as Json),
+      );
+
+  /// Sends up to 500 template messages in one request: one result per message, in order, like
+  /// [sendBatch].
+  Future<List<BatchResult>> sendBatchWithTemplates(
+          List<TemplateMessage> messages) =>
+      _t.send(
+        'POST',
+        '/email/batchWithTemplates',
+        body: {
+          'Messages': [for (final message in messages) message.toJson()]
+        },
+        parse: (json) => readList(json, (e) => BatchResult.fromJson(e as Json)),
       );
 
   /// Sends up to 500 messages in one request: one result per message, in order.
@@ -177,6 +203,23 @@ class SuppressionsResource {
           for (final address in addresses) {'EmailAddress': address}
         ],
       };
+
+  /// How long hard bounces stay suppressed.
+  Future<Map<String, Object?>> settings(String stream) => _t.send(
+        'GET',
+        '/message-streams/${encodeComponent(stream)}/suppressions/settings',
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
+      );
+
+  /// Lift hard bounces after a number of days, or keep them.
+  Future<Map<String, Object?>> updateSettings(String stream,
+          {required int hardBounceExpiryDays}) =>
+      _t.send(
+        'PUT',
+        '/message-streams/${encodeComponent(stream)}/suppressions/settings',
+        body: bodyOf({'HardBounceExpiryDays': hardBounceExpiryDays}),
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
+      );
 }
 
 /// Newsletter contacts.
@@ -186,14 +229,18 @@ class ContactsResource {
 
   final Transport _t;
 
-  /// Creates a contact, or updates the one with this [email].
+  /// Creates a contact, or updates the one with this [email] or [userId] (your own id for it).
   ///
-  /// A new contact needs a [consentStatement]. [name] tells three things apart: leave it out to keep
-  /// the name as it is, `Opt('Grace')` to set it, `Opt(null)` to clear it. A value of [fields] may be
-  /// a string, a number or `null` (which clears the field).
+  /// A new contact needs an [email] and a [consentStatement]. [name] and [language] tell three things
+  /// apart: leave it out to keep it as it is, `Opt('Grace')` to set it, `Opt(null)` to clear it.
+  /// `subscribed: false` keeps a new contact out of the audience, or unsubscribes an existing one. A
+  /// value of [fields] may be a string, a number or `null` (which clears the field).
   Future<ContactUpsertResult> upsert({
-    required String email,
+    String? email,
+    String? userId,
     Opt<String?>? name,
+    Opt<String?>? language,
+    bool? subscribed,
     Map<String, Object?>? fields,
     List<String>? tags,
     List<String>? lists,
@@ -203,8 +250,11 @@ class ContactsResource {
         'POST',
         '/contacts',
         body: {
-          'email': email,
+          if (email != null) 'email': email,
+          if (userId != null) 'user_id': userId,
           if (name != null) 'name': name.value,
+          if (language != null) 'language': language.value,
+          if (subscribed != null) 'subscribed': subscribed,
           if (fields != null) 'fields': fields,
           if (tags != null) 'tags': tags,
           if (lists != null) 'lists': lists,
@@ -213,9 +263,10 @@ class ContactsResource {
         parse: (json) => ContactUpsertResult.fromJson(json as Json),
       );
 
-  /// Lists contacts, or looks one up by [email].
+  /// Lists contacts, or looks one up by [email] or [userId].
   Future<ContactPage> list(
           {String? email,
+          String? userId,
           int? limit,
           int? offset,
           String? status,
@@ -225,6 +276,7 @@ class ContactsResource {
         '/contacts',
         query: {
           'email': email,
+          'user_id': userId,
           'limit': limit,
           'offset': offset,
           'status': status,
@@ -248,22 +300,68 @@ class ContactsResource {
         parse: (json) => Contact.fromJson((json as Json)['data'] as Json),
       );
 
-  /// Adds [tag] to the contact with this [email].
-  Future<Contact> addTag({required String email, required String tag}) =>
+  /// Adds [tag] to the contact with this [email] or [userId].
+  Future<Contact> addTag(
+          {String? email, String? userId, required String tag}) =>
       _t.send(
         'POST',
         '/contacts/tags',
-        body: {'email': email, 'tag': tag},
+        body: {
+          if (email != null) 'email': email,
+          if (userId != null) 'user_id': userId,
+          'tag': tag
+        },
         parse: (json) => Contact.fromJson((json as Json)['data'] as Json),
       );
 
-  /// Removes [tag] from the contact with this [email].
-  Future<Contact> removeTag({required String email, required String tag}) =>
+  /// Removes [tag] from the contact with this [email] or [userId].
+  Future<Contact> removeTag(
+          {String? email, String? userId, required String tag}) =>
       _t.send(
         'POST',
         '/contacts/tags/remove',
-        body: {'email': email, 'tag': tag},
+        body: {
+          if (email != null) 'email': email,
+          if (userId != null) 'user_id': userId,
+          'tag': tag
+        },
         parse: (json) => Contact.fromJson((json as Json)['data'] as Json),
+      );
+
+  /// Create or update up to 1,000 contacts.
+  Future<List<Object?>> batch(List<Map<String, Object?>> contacts) => _t.send(
+        'POST',
+        '/contacts/batch',
+        body: {'contacts': wireKeys(contacts)},
+        parse: (json) => parseGeneric(json) as List<Object?>,
+      );
+
+  /// Delete a contact.
+  Future<Map<String, Object?>> delete({String? email, String? userId}) =>
+      _t.send(
+        'POST',
+        '/contacts/delete',
+        body: bodyOf({'email': email, 'user_id': userId}),
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
+      );
+
+  /// Whether a contact is kept from newsletter mail, and why.
+  Future<Map<String, Object?>> suppression({String? email, String? userId}) =>
+      _t.send(
+        'GET',
+        '/contacts/suppression',
+        query: {'email': email, 'user_id': userId},
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
+      );
+
+  /// Subscribe a bounced contact again.
+  Future<Map<String, Object?>> suppressionRemove(
+          {String? email, String? userId}) =>
+      _t.send(
+        'POST',
+        '/contacts/suppression/remove',
+        body: bodyOf({'email': email, 'user_id': userId}),
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
       );
 }
 
@@ -280,6 +378,78 @@ class ListsResource {
         '/lists',
         parse: (json) => _data(json, MailingList.fromJson),
       );
+
+  /// Create a list.
+  Future<Map<String, Object?>> create(
+          {required String name,
+          bool? doubleOptIn,
+          String? newsletterDomainId,
+          String? fromLabel,
+          String? fromName,
+          String? replyTo,
+          String? autoBcc}) =>
+      _t.send(
+        'POST',
+        '/lists',
+        body: bodyOf({
+          'name': name,
+          'double_opt_in': doubleOptIn,
+          'newsletter_domain_id': newsletterDomainId,
+          'from_label': fromLabel,
+          'from_name': fromName,
+          'reply_to': replyTo,
+          'auto_bcc': autoBcc
+        }),
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
+      );
+
+  /// A list with its settings.
+  Future<Map<String, Object?>> get(String listId) => _t.send(
+        'GET',
+        '/lists/${encodeComponent(listId)}',
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
+      );
+
+  /// Change a list.
+  Future<Map<String, Object?>> update(String listId,
+          {String? name,
+          bool? doubleOptIn,
+          String? newsletterDomainId,
+          String? fromLabel,
+          String? fromName,
+          String? replyTo,
+          String? autoBcc}) =>
+      _t.send(
+        'PATCH',
+        '/lists/${encodeComponent(listId)}',
+        body: bodyOf({
+          'name': name,
+          'double_opt_in': doubleOptIn,
+          'newsletter_domain_id': newsletterDomainId,
+          'from_label': fromLabel,
+          'from_name': fromName,
+          'reply_to': replyTo,
+          'auto_bcc': autoBcc
+        }),
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
+      );
+
+  /// Delete a list; its contacts stay.
+  Future<Map<String, Object?>> delete(String listId) => _t.send(
+        'DELETE',
+        '/lists/${encodeComponent(listId)}',
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
+      );
+
+  /// Give a list its own footer, or null for the default.
+  Future<Map<String, Object?>> setFooter(String listId,
+          {required String footerId}) =>
+      _t.send(
+        'PUT',
+        '/lists/${encodeComponent(listId)}/footer',
+        body: bodyOf({'footer_id': footerId}),
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
+      );
 }
 
 /// Custom contact fields.
@@ -294,6 +464,23 @@ class FieldsResource {
         'GET',
         '/fields',
         parse: (json) => _data(json, ContactField.fromJson),
+      );
+
+  /// Create a contact field.
+  Future<Map<String, Object?>> create(
+          {required String key, required String label, required String type}) =>
+      _t.send(
+        'POST',
+        '/fields',
+        body: bodyOf({'key': key, 'label': label, 'type': type}),
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
+      );
+
+  /// Delete a contact field.
+  Future<Map<String, Object?>> delete(String key) => _t.send(
+        'DELETE',
+        '/fields/${encodeComponent(key)}',
+        parse: (json) => parseGeneric(json) as Map<String, Object?>,
       );
 }
 

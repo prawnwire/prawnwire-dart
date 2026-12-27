@@ -80,9 +80,10 @@ class Transport {
     required T Function(Object? json) parse,
     Map<String, Object?>? query,
     Object? body,
+    Map<String, String>? headers,
   }) async {
     final answer = await _exchange(method, path,
-        query: query, body: body, accept: 'application/json');
+        query: query, body: body, headers: headers, accept: 'application/json');
     if (answer.status < 200 || answer.status >= 300) {
       throw errorFromResponse(
           answer.status, answer.body, answer.headers['retry-after']);
@@ -141,13 +142,15 @@ class Transport {
     required String accept,
     Map<String, Object?>? query,
     Object? body,
+    Map<String, String>? headers,
   }) {
     final abort = Completer<void>();
     final request = http.AbortableRequest(method, _uri(path, query),
         abortTrigger: abort.future)
       ..headers['authorization'] = 'Bearer $_apiKey'
       ..headers['accept'] = accept
-      ..headers['user-agent'] = 'prawnwire-dart/$packageVersion';
+      ..headers['user-agent'] = 'prawnwire-dart/$packageVersion'
+      ..headers.addAll(headers ?? const {});
     if (body != null) {
       request.headers['content-type'] = 'application/json';
       request.bodyBytes = utf8.encode(jsonEncode(body));
