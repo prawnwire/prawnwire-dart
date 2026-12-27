@@ -4,6 +4,7 @@ import 'environment.dart';
 import 'exception.dart';
 import 'json.dart';
 import 'models.dart';
+import 'newsletters.dart';
 import 'resources.dart';
 import 'transport.dart';
 
@@ -78,7 +79,21 @@ class Prawnwire {
         domains = DomainsResource(_transport),
         members = MembersResource(_transport),
         agentMailboxes = AgentMailboxesResource(_transport),
-        agentWebhooks = AgentWebhooksResource(_transport);
+        agentWebhooks = AgentWebhooksResource(_transport),
+        templates = TemplatesResource(_transport),
+        events = EventsResource(_transport),
+        segments = SegmentsResource(_transport),
+        forms = FormsResource(_transport),
+        goals = GoalsResource(_transport),
+        folders = FoldersResource(_transport),
+        campaigns = CampaignsResource(_transport),
+        flows = FlowsResource(_transport),
+        newsletters = NewslettersResource(_transport),
+        themes = ThemesResource(_transport),
+        components = ComponentsResource(_transport),
+        footers = FootersResource(_transport),
+        assets = AssetsResource(_transport),
+        sendingAddresses = SendingAddressesResource(_transport);
 
   static const _keyVariable = 'PRAWNWIRE_API_KEY';
 
@@ -119,6 +134,48 @@ class Prawnwire {
 
   /// Webhook endpoints for agent mailbox events.
   final AgentWebhooksResource agentWebhooks;
+
+  /// Your own templates, for sending with `emails.sendWithTemplate`. Needs the `templates` scope.
+  final TemplatesResource templates;
+
+  /// Events about your contacts. They start flows and show in a contact's history.
+  final EventsResource events;
+
+  /// Saved segments of a list.
+  final SegmentsResource segments;
+
+  /// Signup forms.
+  final FormsResource forms;
+
+  /// Goals a campaign is measured against.
+  final GoalsResource goals;
+
+  /// Folders for campaigns, flows and components.
+  final FoldersResource folders;
+
+  /// Newsletter campaigns.
+  final CampaignsResource campaigns;
+
+  /// Automated flows.
+  final FlowsResource flows;
+
+  /// Render, check and test an email before it goes out.
+  final NewslettersResource newsletters;
+
+  /// Email themes.
+  final ThemesResource themes;
+
+  /// Reusable blocks for emails.
+  final ComponentsResource components;
+
+  /// Email footers.
+  final FootersResource footers;
+
+  /// Images for emails.
+  final AssetsResource assets;
+
+  /// The addresses a list can send from.
+  final SendingAddressesResource sendingAddresses;
 
   /// Gets the organization and the key this client authenticates as.
   Future<Me> me() =>

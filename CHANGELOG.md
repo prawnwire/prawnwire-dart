@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0
+
+Every change is additive, except that a `Contact` now has `userId` and `language`. The conformance suite is now 267 cases.
+
+- Sending with templates: `emails.sendWithTemplate` and `emails.sendBatchWithTemplates`, with `TemplateMessage`.
+- `templates.list`, `create`, `get`, `edit`, `delete`, `stats` and `validate`.
+- `events`, `segments`, `forms`, `goals`, `folders`, `campaigns`, `flows`, `newsletters`, `themes`, `footers`, `components`, `assets` and
+  `sendingAddresses` resources, `lists.get`, `create`, `update`, `delete` and `setFooter`, `fields.create` and `delete`,
+  `contacts.batch`, `delete`, `suppression` and `suppressionRemove`, and `suppressions.settings` and `updateSettings`.
+- Contacts are found by `userId`: `contacts.upsert` takes `userId`, `language` and `subscribed`, and `contacts.list`, `addTag` and
+  `removeTag` take `userId`.
+
 ## 0.1.0
 
 First release.
